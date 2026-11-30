@@ -436,9 +436,9 @@ let mapStyleIdx = 0, useRouting = true, useMetric = true, terrainOn = false, las
 let pois = [];
 
 /* ── MAP STYLES ── */
-const osmStyle  = { version:8, sources:{ osm:{ type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'© OpenStreetMap contributors' } }, layers:[{ id:'osm-tiles', type:'raster', source:'osm' }] };
-const topoStyle = { version:8, sources:{ topo:{ type:'raster', tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'© OpenTopoMap contributors' } }, layers:[{ id:'topo-tiles', type:'raster', source:'topo' }] };
-const satStyle  = { version:8, sources:{ sat:{ type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize:256, attribution:'© Esri' } }, layers:[{ id:'sat-tiles', type:'raster', source:'sat' }] };
+const osmStyle  = { version:8, sources:{ osm:{ type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'© openrouteservice by HeiGIT | Data from OpenStreetMap' } }, layers:[{ id:'osm-tiles', type:'raster', source:'osm' }] };
+const topoStyle = { version:8, sources:{ topo:{ type:'raster', tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'© openrouteservice by HeiGIT | Data from OpenStreetMap | © OpenTopoMap' } }, layers:[{ id:'topo-tiles', type:'raster', source:'topo' }] };
+const satStyle  = { version:8, sources:{ sat:{ type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize:256, attribution:'© openrouteservice by HeiGIT | Data from OpenStreetMap | © Esri' } }, layers:[{ id:'sat-tiles', type:'raster', source:'sat' }] };
 const MAP_STYLES = [osmStyle, topoStyle, satStyle];
 const MAP_STYLE_LABELS = ['OSM', 'Topo', 'Satellite'];
 
