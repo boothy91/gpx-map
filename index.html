@@ -407,9 +407,8 @@ Export FIT (Garmin)
     </div>
     <div class="modal-body">
       <div class="changelog-item">
-        <h3>THERE IS CURRENTLY AN OUTAGE ON THE OPENSTREETMAPS SERVER WHICH IS CAUSING THE HIKING ROUTE CREATION TO NOT WORK EFFECTIVELY, PLEASE CHECK <a href="https://status.openrouteservice.org/">HERE</a> FOR MORE INFORMATION
-          
-        <h3>🔄 Round Trip Loop</h3>
+
+                <h3>🔄 Round Trip Loop</h3>
         <p>Generate a circular route from your current map position instead of drawing one by hand.</p>
         <ul>
           <li><strong>Set a target distance</strong> - in the drawer, or tap the Loop button on the map for a quick prompt</li>
@@ -427,8 +426,33 @@ Export FIT (Garmin)
 <div id="toast">
 
 <script>
-const ORS_KEY = "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjBiMzM4OWI3ODg2NjI4ZmE1ODVjNzkzNTZmYTZlZjMxNmZlNGRjMDM5MzE1NjJlY2JjNTVjM2U1IiwiaCI6Im11cm11cjY0In0=";
-const ORS_BASE = "https://api.heigit.org/openrouteservice/v2/directions";
+const BROUTER_BASE = "https://brouter.de/brouter";
+// select value -> BRouter profile (check brouter.de profile list if one 404s)
+const BROUTER_PROFILES = {
+  'foot-hiking':'hiking-mountain', 'foot-walking':'hiking-mountain',
+  'cycling-regular':'trekking', 'cycling-road':'fastbike', 'driving-car':'car-fast'
+};
+// BRouter voicehint command -> ORS step type (so FIT/GPX export code is unchanged)
+const BR_TO_ORS = {2:0, 3:4, 4:2, 5:1, 6:5, 7:3, 8:12, 9:13, 10:9, 11:9, 13:7, 14:7};
+const BR_TEXT = {0:'Turn left',1:'Turn right',2:'Turn sharp left',3:'Turn sharp right',4:'Turn slight left',5:'Turn slight right',7:'Enter roundabout',9:'U-turn',12:'Keep left',13:'Keep right'};
+
+async function brouterFetch(lonlats, profileKey, extra) {
+  const profile = BROUTER_PROFILES[profileKey] || 'trekking';
+  const url = `${BROUTER_BASE}?lonlats=${lonlats.map(p=>p[0]+','+p[1]).join('|')}` +
+    `&profile=${profile}&alternativeidx=0&format=geojson&timode=1${extra||''}`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const geo = await res.json();
+  const feature = geo.features?.[0];
+  const coords = feature?.geometry?.coordinates;
+  if (!coords || coords.length < 2) return null;
+  const instructions = (feature.properties?.voicehints || []).flatMap(h => {
+    const type = BR_TO_ORS[h[1]];
+    if (type === undefined) return [];
+    return [{ type, way_points:[h[0]], instruction: BR_TEXT[type] || 'Turn', name: '' }];
+  });
+  return { coords, instructions };
+}
 const HIKING_KMH = 4;
 
 let points = [], segments = [], undoStack = [], redoStack = [];
@@ -437,9 +461,9 @@ let mapStyleIdx = 0, useRouting = true, useMetric = true, terrainOn = false, las
 let pois = [];
 
 /* ── MAP STYLES ── */
-const osmStyle  = { version:8, sources:{ osm:{ type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'© openrouteservice by HeiGIT | Data from OpenStreetMap' } }, layers:[{ id:'osm-tiles', type:'raster', source:'osm' }] };
-const topoStyle = { version:8, sources:{ topo:{ type:'raster', tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'© openrouteservice by HeiGIT | Data from OpenStreetMap | © OpenTopoMap' } }, layers:[{ id:'topo-tiles', type:'raster', source:'topo' }] };
-const satStyle  = { version:8, sources:{ sat:{ type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize:256, attribution:'© openrouteservice by HeiGIT | Data from OpenStreetMap | © Esri' } }, layers:[{ id:'sat-tiles', type:'raster', source:'sat' }] };
+const osmStyle  = { version:8, sources:{ osm:{ type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'Routing by BRouter | Data from OpenStreetMap' } }, layers:[{ id:'osm-tiles', type:'raster', source:'osm' }] };
+const topoStyle = { version:8, sources:{ topo:{ type:'raster', tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'Routing by BRouter | Data from OpenStreetMap | © OpenTopoMap' } }, layers:[{ id:'topo-tiles', type:'raster', source:'topo' }] };
+const satStyle  = { version:8, sources:{ sat:{ type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize:256, attribution:'Routing by BRouter | Data from OpenStreetMap | © Esri' } }, layers:[{ id:'sat-tiles', type:'raster', source:'sat' }] };
 const MAP_STYLES = [osmStyle, topoStyle, satStyle];
 const MAP_STYLE_LABELS = ['OSM', 'Topo', 'Satellite'];
 
@@ -617,46 +641,16 @@ function coordToPoint(coord) {
 /* ── ROUTING ── */
 async function routeSegment(from, to) {
   const profile = document.getElementById('profile-select')?.value || 'foot-hiking';
-  const res = await fetch(`${ORS_BASE}/${profile}/geojson`, {
-    method:'POST',
-    headers:{ 'Authorization':ORS_KEY, 'Content-Type':'application/json' },
-    body: JSON.stringify({ coordinates:[[from.lng,from.lat],[to.lng,to.lat]], elevation:true })
-  });
-  if (!res.ok) return null;
-  const geo = await res.json();
-  const coords = geo.features?.[0]?.geometry?.coordinates;
-  if (!coords || coords.length < 2) return null;
-  const instructions = (geo.features?.[0]?.properties?.segments || [])
-    .flatMap(segment => segment.steps || []);
-
-  return {
-    coords,
-    instructions,
-    snappedPoint: coordToPoint(coords[coords.length - 1])
-  };
+  const r = await brouterFetch([[from.lng,from.lat],[to.lng,to.lat]], profile);
+  if (!r) return null;
+  return { coords:r.coords, instructions:r.instructions, snappedPoint: coordToPoint(r.coords[r.coords.length-1]) };
 }
 
 async function generateRoundTrip(start, lengthMetres, seed) {
   const profile = document.getElementById('profile-select')?.value || 'foot-hiking';
-  const res = await fetch(`${ORS_BASE}/${profile}/geojson`, {
-    method:'POST',
-    headers:{ 'Authorization':ORS_KEY, 'Content-Type':'application/json' },
-    body: JSON.stringify({
-      coordinates:[[start.lng,start.lat]],
-      options:{ round_trip:{ length:lengthMetres, points:8, seed: seed || Math.floor(Math.random()*10000) } },
-      elevation:true
-    })
-  });
-  if (!res.ok) return null;
-  const geo = await res.json();
-  const feature = geo.features?.[0];
-  const coords = feature?.geometry?.coordinates;
-  if (!coords || coords.length < 2) return null;
-
-  const instructions = (feature.properties?.segments || [])
-    .flatMap(segment => segment.steps || []);
-
-  return { coords, instructions };
+  const direction = (seed || Math.floor(Math.random()*360)) % 360;
+  return brouterFetch([[start.lng,start.lat]], profile,
+    `&roundTripDistance=${Math.round(lengthMetres)}&direction=${direction}`);
 }
 
 async function doLastSegment(from, to) {
@@ -677,27 +671,13 @@ function addStraightSegment(from, to) {
 
 async function rerouteAll() {
   if (points.length < 2) return;
-  const profile = document.getElementById('profile-select')?.value || 'foot-hiking';
   const newSegs = [];
   for (let i = 0; i < points.length-1; i++) {
     const from = points[i], to = points[i+1];
     if (useRouting) {
       try {
-        const res = await fetch(`${ORS_BASE}/${profile}/geojson`, {
-          method:'POST', headers:{ 'Authorization':ORS_KEY, 'Content-Type':'application/json' },
-          body: JSON.stringify({ coordinates:[[from.lng,from.lat],[to.lng,to.lat]], elevation:true })
-        });
-        if (res.ok) {
-          const geo = await res.json();
-          const feature = geo.features?.[0];
-          const coords = feature?.geometry?.coordinates;
-          if (coords?.length >= 2) {
-            const instructions = (feature.properties?.segments || [])
-              .flatMap(segment => segment.steps || []);
-            newSegs.push({ coords, instructions, routed:true });
-            continue;
-          }
-        }
+        const r = await routeSegment(from, to);
+        if (r) { newSegs.push({ coords:r.coords, instructions:r.instructions, routed:true }); continue; }
       } catch {}
     }
     newSegs.push({ coords:[[from.lng,from.lat],[to.lng,to.lat]], routed:false });
