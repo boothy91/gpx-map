@@ -407,8 +407,18 @@ Export FIT (Garmin)
     </div>
     <div class="modal-body">
       <div class="changelog-item">
-
-                <h3>🔄 Round Trip Loop</h3>
+        <h3>🧭 New Routing Engine: BRouter</h3>
+        <p>Route planning now runs on BRouter, a free routing engine built for hikers and cyclists and based on OpenStreetMap data.</p>
+        <ul>
+          <li><strong>Better trail routing</strong> - hiking and walking use BRouter's mountain hiking profile, cycling uses Trekking, road uses Fastbike</li>
+          <li><strong>Laps work properly</strong> - each leg is routed on its own, so running the same loop twice or more behaves normally</li>
+          <li><strong>Round trips</strong> - loop generation now uses BRouter, still matched to your target distance</li>
+          <li><strong>Exports unchanged</strong> - GPX and FIT files still include turn cues and elevation</li>
+          <li><strong>No more outages</strong> - the old OpenRouteService dependency is gone</li>
+        </ul>
+      </div>
+      <div class="changelog-item">
+        <h3>🔄 Round Trip Loop</h3>
         <p>Generate a circular route from your current map position instead of drawing one by hand.</p>
         <ul>
           <li><strong>Set a target distance</strong> - in the drawer, or tap the Loop button on the map for a quick prompt</li>
@@ -473,7 +483,7 @@ map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
 map.on('load', () => { restoreAllLayers(); renderRoutesList(); });
 
 /* ── CHANGELOG MODAL ── */
-const CHANGELOG_VERSION = 'v2.4-round-trip-loop';
+const CHANGELOG_VERSION = 'v2.5-brouter';
 const PATH_SNAP_TOLERANCE_PX = 18;
 function showChangelogIfNeeded() {
   const lastVersion = localStorage.getItem('trail-planner-changelog-version');
