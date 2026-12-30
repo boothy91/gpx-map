@@ -450,18 +450,24 @@ async function brouterFetch(lonlats, profileKey, extra) {
   const profile = BROUTER_PROFILES[profileKey] || 'trekking';
   const url = `${BROUTER_BASE}?lonlats=${lonlats.map(p=>p[0]+','+p[1]).join('|')}` +
     `&profile=${profile}&alternativeidx=0&format=geojson&timode=1${extra||''}`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const geo = await res.json();
-  const feature = geo.features?.[0];
-  const coords = feature?.geometry?.coordinates;
-  if (!coords || coords.length < 2) return null;
-  const instructions = (feature.properties?.voicehints || []).flatMap(h => {
-    const type = BR_TO_ORS[h[1]];
-    if (type === undefined) return [];
-    return [{ type, way_points:[h[0]], instruction: BR_TEXT[type] || 'Turn', name: '' }];
-  });
-  return { coords, instructions };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`BRouter HTTP ${res.status}`);
+    const geo = await res.json();
+    const feature = geo.features?.[0];
+    const coords = feature?.geometry?.coordinates;
+    if (!coords || coords.length < 2) throw new Error('BRouter returned no route');
+    const instructions = (feature.properties?.voicehints || []).flatMap(h => {
+      const type = BR_TO_ORS[h[1]];
+      if (type === undefined) return [];
+      return [{ type, way_points:[h[0]], instruction: BR_TEXT[type] || 'Turn', name: '' }];
+    });
+    return { coords, instructions };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 const HIKING_KMH = 4;
 
@@ -559,14 +565,21 @@ map.on('click', async e => {
   let newPoint = findSnapPointForTap(e.point) || rawTapPoint;
   let routedSegment = null;
 
+  let routingFailed = false;
   if (useRouting && previousPoint) {
     try {
+      // Make exactly one BRouter request for this new segment.
       const routedResult = await routeSegment(previousPoint, rawTapPoint);
       if (routedResult?.coords?.length >= 2) {
         routedSegment = { coords: routedResult.coords, instructions: routedResult.instructions || [], routed: true };
         newPoint = routedResult.snappedPoint;
+      } else {
+        routingFailed = true;
       }
-    } catch { /* routing failed — fall back to straight line below */ }
+    } catch (err) {
+      routingFailed = true;
+      console.warn('BRouter routing failed:', err);
+    }
   }
 
   const newPts = [...points, newPoint];
@@ -582,8 +595,8 @@ map.on('click', async e => {
       updateButtons();
     } else {
       const from = newPts[newPts.length-2], to = newPts[newPts.length-1];
-      if (useRouting) await doLastSegment(from, to);
-      else addStraightSegment(from, to);
+      addStraightSegment(from, to);
+      if (routingFailed) showToast('BRouter unavailable — straight line added');
     }
   }
 });
