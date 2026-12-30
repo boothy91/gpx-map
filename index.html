@@ -407,12 +407,12 @@ Export FIT (Garmin)
     </div>
     <div class="modal-body">
       <div class="changelog-item">
-        <h3>🧭 New Routing Engine: BRouter</h3>
-        <p>Route planning now runs on BRouter, a free routing engine built for hikers and cyclists and based on OpenStreetMap data.</p>
+        <h3>🧭 New Routing Engine: Valhalla</h3>
+        <p>Route planning now runs on Valhalla, an OpenStreetMap-based routing engine.</p>
         <ul>
-          <li><strong>Better trail routing</strong> - hiking and walking use BRouter's mountain hiking profile, cycling uses Trekking, road uses Fastbike</li>
+          <li><strong>Better trail routing</strong> - hiking and walking use Valhalla's pedestrian routing, cycling uses Trekking, road uses Fastbike</li>
           <li><strong>Laps work properly</strong> - each leg is routed on its own, so running the same loop twice or more behaves normally</li>
-          <li><strong>Round trips</strong> - loop generation now uses BRouter, still matched to your target distance</li>
+          <li><strong>Round trips</strong> - loop generation now uses Valhalla, still matched to your target distance</li>
           <li><strong>Exports unchanged</strong> - GPX and FIT files still include turn cues and elevation</li>
           <li><strong>No more outages</strong> - the old OpenRouteService dependency is gone</li>
         </ul>
@@ -533,9 +533,9 @@ let mapStyleIdx = 0, useRouting = true, useMetric = true, terrainOn = false, las
 let pois = [];
 
 /* ── MAP STYLES ── */
-const osmStyle  = { version:8, sources:{ osm:{ type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'Routing by BRouter | Data from OpenStreetMap' } }, layers:[{ id:'osm-tiles', type:'raster', source:'osm' }] };
-const topoStyle = { version:8, sources:{ topo:{ type:'raster', tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'Routing by BRouter | Data from OpenStreetMap | © OpenTopoMap' } }, layers:[{ id:'topo-tiles', type:'raster', source:'topo' }] };
-const satStyle  = { version:8, sources:{ sat:{ type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize:256, attribution:'Routing by BRouter | Data from OpenStreetMap | © Esri' } }, layers:[{ id:'sat-tiles', type:'raster', source:'sat' }] };
+const osmStyle  = { version:8, sources:{ osm:{ type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'Routing by Valhalla | Data from OpenStreetMap' } }, layers:[{ id:'osm-tiles', type:'raster', source:'osm' }] };
+const topoStyle = { version:8, sources:{ topo:{ type:'raster', tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'], tileSize:256, attribution:'Routing by Valhalla | Data from OpenStreetMap | © OpenTopoMap' } }, layers:[{ id:'topo-tiles', type:'raster', source:'topo' }] };
+const satStyle  = { version:8, sources:{ sat:{ type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize:256, attribution:'Routing by Valhalla | Data from OpenStreetMap | © Esri' } }, layers:[{ id:'sat-tiles', type:'raster', source:'sat' }] };
 const MAP_STYLES = [osmStyle, topoStyle, satStyle];
 const MAP_STYLE_LABELS = ['OSM', 'Topo', 'Satellite'];
 
@@ -545,7 +545,7 @@ map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
 map.on('load', () => { restoreAllLayers(); renderRoutesList(); });
 
 /* ── CHANGELOG MODAL ── */
-const CHANGELOG_VERSION = 'v2.5-brouter';
+const CHANGELOG_VERSION = 'v2.6-valhalla';
 const PATH_SNAP_TOLERANCE_PX = 18;
 function showChangelogIfNeeded() {
   const lastVersion = localStorage.getItem('trail-planner-changelog-version');
@@ -624,7 +624,7 @@ map.on('click', async e => {
   let routingFailed = false;
   if (useRouting && previousPoint) {
     try {
-      // Make exactly one BRouter request for this new segment.
+      // Make exactly one Valhalla request for this new segment.
       const routedResult = await routeSegment(previousPoint, rawTapPoint);
       if (routedResult?.coords?.length >= 2) {
         routedSegment = { coords: routedResult.coords, instructions: routedResult.instructions || [], routed: true };
@@ -634,7 +634,7 @@ map.on('click', async e => {
       }
     } catch (err) {
       routingFailed = true;
-      console.warn('BRouter routing failed:', err);
+      console.warn('Valhalla routing failed:', err);
     }
   }
 
@@ -652,7 +652,7 @@ map.on('click', async e => {
     } else {
       const from = newPts[newPts.length-2], to = newPts[newPts.length-1];
       addStraightSegment(from, to);
-      if (routingFailed) showToast('BRouter unavailable — straight line added');
+      if (routingFailed) showToast('Routing unavailable — straight line added');
     }
   }
 });
