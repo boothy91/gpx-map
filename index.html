@@ -323,6 +323,9 @@
           <option value="driving-car">🚗 Car</option>
         </select>
       </div>
+      <div class="row" style="margin-top:5px;">
+        <button class="top-btn" id="btn-reset-location" style="flex:1;justify-content:center;">Reset map location</button>
+      </div>
 
       <!-- Round Trip -->
       <div class="sec-label">Round Trip Loop</div>
@@ -550,10 +553,38 @@ const satStyle  = { version:8, sources:{ sat:{ type:'raster', tiles:['https://se
 const MAP_STYLES = [osmStyle, topoStyle, satStyle];
 const MAP_STYLE_LABELS = ['OSM', 'Topo', 'Satellite'];
 
-const map = new maplibregl.Map({ container:'map', style:osmStyle, center:[-1.7,53.4], zoom:11 });
+const DEFAULT_MAP_VIEW = { center:[-1.7,53.4], zoom:11 };
+const MAP_VIEW_STORAGE_KEY = 'trail-planner-last-map-view';
+function readLastMapView() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MAP_VIEW_STORAGE_KEY) || 'null');
+    if (saved && Array.isArray(saved.center) && saved.center.length === 2 &&
+        saved.center.every(Number.isFinite) && Number.isFinite(saved.zoom) &&
+        Math.abs(saved.center[0]) <= 180 && Math.abs(saved.center[1]) <= 90 &&
+        saved.zoom >= 1 && saved.zoom <= 20) return saved;
+  } catch (e) {}
+  return null;
+}
+function saveLastMapView() {
+  try {
+    const center = map.getCenter();
+    localStorage.setItem(MAP_VIEW_STORAGE_KEY, JSON.stringify({
+      center:[Number(center.lng.toFixed(6)),Number(center.lat.toFixed(6))],
+      zoom:Number(map.getZoom().toFixed(2))
+    }));
+  } catch (e) {}
+}
+const initialMapView = readLastMapView() || DEFAULT_MAP_VIEW;
+const map = new maplibregl.Map({ container:'map', style:osmStyle, center:initialMapView.center, zoom:initialMapView.zoom });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
+map.on('moveend', saveLastMapView);
 map.on('load', () => { restoreAllLayers(); renderRoutesList(); });
+document.getElementById('btn-reset-location')?.addEventListener('click', () => {
+  try { localStorage.removeItem(MAP_VIEW_STORAGE_KEY); } catch (e) {}
+  map.flyTo({ center:DEFAULT_MAP_VIEW.center, zoom:DEFAULT_MAP_VIEW.zoom, duration:700 });
+  showToast('Map view reset');
+});
 
 /* ── CHANGELOG MODAL ── */
 const CHANGELOG_VERSION = 'v2.6-valhalla';
