@@ -436,38 +436,94 @@ Export FIT (Garmin)
 <div id="toast">
 
 <script>
-const BROUTER_BASE = "https://brouter.de/brouter";
-// select value -> BRouter profile (check brouter.de profile list if one 404s)
-const BROUTER_PROFILES = {
-  'foot-hiking':'hiking-mountain', 'foot-walking':'hiking-mountain',
-  'cycling-regular':'trekking', 'cycling-road':'fastbike', 'driving-car':'car-fast'
+const VALHALLA_BASE = "https://valhalla1.openstreetmap.de/route";
+// Map planner profiles to Valhalla costing models.
+const VALHALLA_COSTING = {
+  'foot-hiking':'pedestrian', 'foot-walking':'pedestrian',
+  'cycling-regular':'bicycle', 'cycling-road':'bicycle', 'driving-car':'auto'
 };
-// BRouter voicehint command -> ORS step type (so FIT/GPX export code is unchanged)
-const BR_TO_ORS = {2:0, 3:4, 4:2, 5:1, 6:5, 7:3, 8:12, 9:13, 10:9, 11:9, 13:7, 14:7};
-const BR_TEXT = {0:'Turn left',1:'Turn right',2:'Turn sharp left',3:'Turn sharp right',4:'Turn slight left',5:'Turn slight right',7:'Enter roundabout',9:'U-turn',12:'Keep left',13:'Keep right'};
+const VALHALLA_MODE = {
+  'foot-hiking':'hiking', 'foot-walking':'walking',
+  'cycling-regular':'hybrid', 'cycling-road':'road', 'driving-car':'car'
+};
+const VALHALLA_TURN_TYPES = {
+  'turn-left':0, 'turn-right':1, 'sharp-left':2, 'sharp-right':3,
+  'slight-left':4, 'slight-right':5, 'roundabout-enter':7,
+  'uturn-left':9, 'uturn-right':9, 'stay-left':12, 'stay-right':13,
+  'merge':6, 'ferry-enter':6, 'ferry-exit':6, 'destination':6
+};
 
 async function brouterFetch(lonlats, profileKey, extra) {
-  const profile = BROUTER_PROFILES[profileKey] || 'trekking';
-  const url = `${BROUTER_BASE}?lonlats=${lonlats.map(p=>p[0]+','+p[1]).join('|')}` +
-    `&profile=${profile}&alternativeidx=0&format=geojson&timode=1${extra||''}`;
+  if (extra) throw new Error('Valhalla round-trip generation is not supported yet');
+  if (!Array.isArray(lonlats) || lonlats.length < 2) throw new Error('Valhalla requires at least two route points');
+  const costing = VALHALLA_COSTING[profileKey] || 'bicycle';
+  const mode = VALHALLA_MODE[profileKey] || 'hybrid';
+  const body = {
+    locations: lonlats.map(p => ({ lon:Number(p[0]), lat:Number(p[1]) })),
+    costing,
+    costing_options: costing === 'pedestrian'
+      ? { pedestrian:{ use_hills:0.5 } }
+      : costing === 'bicycle'
+        ? { bicycle:{ bicycle_type:mode } }
+        : undefined,
+    units:'kilometers',
+    language:'en-US',
+    directions_options:{ units:'kilometers' }
+  };
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), 20000);
   try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`BRouter HTTP ${res.status}`);
-    const geo = await res.json();
-    const feature = geo.features?.[0];
-    const coords = feature?.geometry?.coordinates;
-    if (!coords || coords.length < 2) throw new Error('BRouter returned no route');
-    const instructions = (feature.properties?.voicehints || []).flatMap(h => {
-      const type = BR_TO_ORS[h[1]];
-      if (type === undefined) return [];
-      return [{ type, way_points:[h[0]], instruction: BR_TEXT[type] || 'Turn', name: '' }];
+    const res = await fetch(VALHALLA_BASE, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify(body),
+      signal:controller.signal
+    });
+    if (!res.ok) throw new Error(`Valhalla HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.status !== 0 || !data.trip?.legs?.length) {
+      throw new Error(data.status_message || 'Valhalla returned no route');
+    }
+    const coords = data.trip.legs.flatMap((leg, i) => {
+      const legCoords = leg.shape ? decodePolyline6(leg.shape) : [];
+      return i ? legCoords.slice(1) : legCoords;
+    });
+    if (coords.length < 2) throw new Error('Valhalla returned no route geometry');
+    const instructions = [];
+    let offset = 0;
+    data.trip.legs.forEach(leg => {
+      (leg.maneuvers || []).forEach(m => {
+        const type = VALHALLA_TURN_TYPES[m.type];
+        if (type === undefined || m.begin_shape_index == null) return;
+        instructions.push({
+          type,
+          way_points:[offset + Number(m.begin_shape_index)],
+          instruction:m.instruction || 'Continue',
+          name:(m.street_names || []).join(', ')
+        });
+      });
+      offset += leg.shape ? decodePolyline6(leg.shape).length - 1 : 0;
     });
     return { coords, instructions };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+// Decode Valhalla's encoded polyline6 into [longitude, latitude] pairs.
+function decodePolyline6(encoded) {
+  let index=0, lat=0, lon=0;
+  const points=[];
+  while (index < encoded.length) {
+    let result=0, shift=0, byte;
+    do { byte=encoded.charCodeAt(index++)-63; result|=(byte&0x1f)<<shift; shift+=5; } while (byte>=0x20 && index<encoded.length);
+    lat += (result&1) ? ~(result>>1) : (result>>1);
+    result=0; shift=0;
+    do { byte=encoded.charCodeAt(index++)-63; result|=(byte&0x1f)<<shift; shift+=5; } while (byte>=0x20 && index<encoded.length);
+    lon += (result&1) ? ~(result>>1) : (result>>1);
+    points.push([lon/1e6,lat/1e6]);
+  }
+  return points;
 }
 const HIKING_KMH = 4;
 
