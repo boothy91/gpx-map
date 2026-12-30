@@ -450,10 +450,11 @@ const VALHALLA_MODE = {
   'cycling-regular':'hybrid', 'cycling-road':'road', 'driving-car':'car'
 };
 const VALHALLA_TURN_TYPES = {
-  'turn-left':0, 'turn-right':1, 'sharp-left':2, 'sharp-right':3,
-  'slight-left':4, 'slight-right':5, 'roundabout-enter':7,
-  'uturn-left':9, 'uturn-right':9, 'stay-left':12, 'stay-right':13,
-  'merge':6, 'ferry-enter':6, 'ferry-exit':6, 'destination':6
+  'left':0, 'right':1, 'sharp left':2, 'sharp right':3,
+  'slight left':4, 'slight right':5, 'uturn':9,
+  'uturn left':9, 'uturn right':9, 'straight':6,
+  'roundabout':7, 'roundabout left':7, 'roundabout right':7,
+  'merge':6, 'ferry':6
 };
 
 async function valhallaFetch(lonlats, profileKey, extra) {
@@ -496,17 +497,23 @@ async function valhallaFetch(lonlats, profileKey, extra) {
       (data.routes[0].legs || []).forEach(leg => {
         (leg.steps || []).forEach(step => {
           const maneuver = step.maneuver || {};
-          const modifier = maneuver.modifier || '';
-          const turnType = VALHALLA_TURN_TYPES[modifier] ?? VALHALLA_TURN_TYPES[maneuver.type];
-          if (turnType === undefined) return;
-          instructions.push({
-            type:turnType,
-            way_points:[offset],
-            instruction:[maneuver.type, modifier, step.name].filter(Boolean).join(' '),
-            name:step.name || ''
-          });
+          const modifier = String(maneuver.modifier || '').toLowerCase().replace(/-/g,' ').trim();
+          const maneuverType = String(maneuver.type || '').toLowerCase();
+          let turnType = VALHALLA_TURN_TYPES[modifier];
+          if (turnType === undefined && maneuverType === 'arrive') turnType = 6;
+          if (turnType === undefined && ['depart','continue','new name','notification'].includes(maneuverType)) turnType = 6;
+          if (turnType !== undefined) {
+            instructions.push({
+              type:turnType,
+              way_points:[offset],
+              instruction:[maneuverType, modifier, step.name].filter(Boolean).join(' '),
+              name:step.name || ''
+            });
+          }
+          // Adjacent step geometries share their boundary point.
+          const stepLength = step.geometry?.coordinates?.length || 0;
+          if (stepLength > 1) offset += stepLength - 1;
         });
-        offset += (leg.steps || []).reduce((n, step) => n + (step.geometry?.coordinates?.length || 0), 0);
       });
     } else if (data.status === 0 && data.trip?.legs?.length) {
       coords = data.trip.legs.flatMap((leg, i) => {
