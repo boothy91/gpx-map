@@ -408,11 +408,11 @@ Export FIT (Garmin)
     <div class="modal-body">
       <div class="changelog-item">
         <h3>🧭 New Routing Engine: Valhalla</h3>
-        <p>Route planning now runs on Valhalla, an OpenStreetMap-based routing engine.</p>
+        <p>Route planning and closed-loop generation now use Valhalla, an OpenStreetMap-based routing engine.</p>
         <ul>
           <li><strong>Better trail routing</strong> - hiking and walking use Valhalla's pedestrian routing, cycling uses Trekking, road uses Fastbike</li>
           <li><strong>Laps work properly</strong> - each leg is routed on its own, so running the same loop twice or more behaves normally</li>
-          <li><strong>Round trips</strong> - loop generation now uses Valhalla, still matched to your target distance</li>
+          <li><strong>Round trips</strong> - loops are built from waypoints and routed back to the start, then matched to your target distance</li>
           <li><strong>Exports unchanged</strong> - GPX and FIT files still include turn cues and elevation</li>
           <li><strong>No more outages</strong> - the old OpenRouteService dependency is gone</li>
         </ul>
@@ -454,7 +454,7 @@ const VALHALLA_TURN_TYPES = {
 };
 
 async function valhallaFetch(lonlats, profileKey, extra) {
-  if (extra) throw new Error('Valhalla round-trip generation is not supported yet');
+  if (extra) throw new Error('Unexpected routing options');
   if (!Array.isArray(lonlats) || lonlats.length < 2) throw new Error('Valhalla requires at least two route points');
   const costing = VALHALLA_COSTING[profileKey] || 'bicycle';
   const mode = VALHALLA_MODE[profileKey] || 'hybrid';
@@ -737,11 +737,37 @@ async function routeSegment(from, to) {
   return { coords:r.coords, instructions:r.instructions, snappedPoint: coordToPoint(r.coords[r.coords.length-1]) };
 }
 
+function destinationPoint(origin, distanceMetres, bearingDegrees) {
+  const radius = 6371000;
+  const bearing = bearingDegrees * Math.PI / 180;
+  const lat1 = origin.lat * Math.PI / 180;
+  const lon1 = origin.lng * Math.PI / 180;
+  const angular = distanceMetres / radius;
+  const lat2 = Math.asin(
+    Math.sin(lat1) * Math.cos(angular) +
+    Math.cos(lat1) * Math.sin(angular) * Math.cos(bearing)
+  );
+  const lon2 = lon1 + Math.atan2(
+    Math.sin(bearing) * Math.sin(angular) * Math.cos(lat1),
+    Math.cos(angular) - Math.sin(lat1) * Math.sin(lat2)
+  );
+  return { lat:lat2 * 180 / Math.PI, lng:((lon2 * 180 / Math.PI + 540) % 360) - 180 };
+}
+
 async function generateRoundTrip(start, lengthMetres, seed) {
   const profile = document.getElementById('profile-select')?.value || 'foot-hiking';
-  const direction = (seed || Math.floor(Math.random()*360)) % 360;
-  return valhallaFetch([[start.lng,start.lat]], profile,
-    `&roundTripDistance=${Math.round(lengthMetres)}&direction=${direction}`);
+  // Valhalla has no round-trip-distance parameter. Build a closed waypoint
+  // circuit and let Valhalla route every leg along the mapped network.
+  const rotation = ((Number(seed) || 0) % 360 + 360) % 360;
+  const radiusMetres = Math.max(150, lengthMetres / (2 * Math.PI));
+  const bearings = [0, 90, 180, 270].map(deg => deg + rotation);
+  const stops = bearings.map(bearing => destinationPoint(start, radiusMetres, bearing));
+  const locations = [
+    [start.lng, start.lat],
+    ...stops.map(point => [point.lng, point.lat]),
+    [start.lng, start.lat]
+  ];
+  return valhallaFetch(locations, profile);
 }
 
 async function doLastSegment(from, to) {
@@ -984,7 +1010,7 @@ async function runRoundTripGeneration(val) {
   let best = null, bestDiff = Infinity, bestActual = 0;
   let requestMetres = targetMetres * getRoundTripBias(profile);
   for (let i = 0; i < 5; i++) {
-    const result = await generateRoundTrip({ lat: center.lat, lng: center.lng }, requestMetres, seed);
+    const result = await generateRoundTrip({ lat: center.lat, lng: center.lng }, requestMetres, seed + i * 53);
     if (!result?.coords) continue;
     const coords = result.coords;
     const actualMetres = roundTripCoordsLengthMetres(coords);
