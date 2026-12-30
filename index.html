@@ -468,6 +468,8 @@ async function valhallaFetch(lonlats, profileKey, extra) {
         : undefined,
     units:'kilometers',
     language:'en-US',
+    format:'osrm',
+    shape_format:'geojson',
     directions_options:{ units:'kilometers' }
   };
   const controller = new AbortController();
@@ -481,29 +483,38 @@ async function valhallaFetch(lonlats, profileKey, extra) {
     });
     if (!res.ok) throw new Error(`Valhalla HTTP ${res.status}`);
     const data = await res.json();
-    if (data.status !== 0 || !data.trip?.legs?.length) {
-      throw new Error(data.status_message || 'Valhalla returned no route');
-    }
-    const coords = data.trip.legs.flatMap((leg, i) => {
-      const legCoords = leg.shape ? decodePolyline6(leg.shape) : [];
-      return i ? legCoords.slice(1) : legCoords;
-    });
-    if (coords.length < 2) throw new Error('Valhalla returned no route geometry');
+    let coords = [];
     const instructions = [];
-    let offset = 0;
-    data.trip.legs.forEach(leg => {
-      (leg.maneuvers || []).forEach(m => {
-        const type = VALHALLA_TURN_TYPES[m.type];
-        if (type === undefined || m.begin_shape_index == null) return;
-        instructions.push({
-          type,
-          way_points:[offset + Number(m.begin_shape_index)],
-          instruction:m.instruction || 'Continue',
-          name:(m.street_names || []).join(', ')
+
+    // The tested public endpoint's OSRM-compatible response uses GeoJSON coordinates.
+    if (data.code === 'Ok' && data.routes?.[0]?.geometry?.coordinates) {
+      coords = data.routes[0].geometry.coordinates;
+      let offset = 0;
+      (data.routes[0].legs || []).forEach(leg => {
+        (leg.steps || []).forEach(step => {
+          const maneuver = step.maneuver || {};
+          const modifier = maneuver.modifier || '';
+          const turnType = VALHALLA_TURN_TYPES[modifier] ?? VALHALLA_TURN_TYPES[maneuver.type];
+          if (turnType === undefined) return;
+          instructions.push({
+            type:turnType,
+            way_points:[offset],
+            instruction:[maneuver.type, modifier, step.name].filter(Boolean).join(' '),
+            name:step.name || ''
+          });
         });
+        offset += (leg.steps || []).reduce((n, step) => n + (step.geometry?.coordinates?.length || 0), 0);
       });
-      offset += leg.shape ? decodePolyline6(leg.shape).length - 1 : 0;
-    });
+    } else if (data.status === 0 && data.trip?.legs?.length) {
+      coords = data.trip.legs.flatMap((leg, i) => {
+        const legCoords = leg.shape ? decodePolyline6(leg.shape) : [];
+        return i ? legCoords.slice(1) : legCoords;
+      });
+    } else {
+      throw new Error(data.status_message || data.message || data.code || 'Valhalla returned no route');
+    }
+
+    if (!Array.isArray(coords) || coords.length < 2) throw new Error('Valhalla returned no route geometry');
     return { coords, instructions };
   } finally {
     clearTimeout(timeout);
@@ -634,6 +645,7 @@ map.on('click', async e => {
       }
     } catch (err) {
       routingFailed = true;
+      window.lastRoutingError = err?.name === 'AbortError' ? 'request timed out' : (err?.message || String(err));
       console.warn('Valhalla routing failed:', err);
     }
   }
@@ -652,7 +664,7 @@ map.on('click', async e => {
     } else {
       const from = newPts[newPts.length-2], to = newPts[newPts.length-1];
       addStraightSegment(from, to);
-      if (routingFailed) showToast('Routing unavailable — straight line added');
+      if (routingFailed) showToast('Routing failed: ' + (window.lastRoutingError || 'check connection') + ' — straight line added');
     }
   }
 });
