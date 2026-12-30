@@ -453,7 +453,7 @@ const VALHALLA_TURN_TYPES = {
   'merge':6, 'ferry-enter':6, 'ferry-exit':6, 'destination':6
 };
 
-async function brouterFetch(lonlats, profileKey, extra) {
+async function valhallaFetch(lonlats, profileKey, extra) {
   if (extra) throw new Error('Valhalla round-trip generation is not supported yet');
   if (!Array.isArray(lonlats) || lonlats.length < 2) throw new Error('Valhalla requires at least two route points');
   const costing = VALHALLA_COSTING[profileKey] || 'bicycle';
@@ -720,7 +720,7 @@ function coordToPoint(coord) {
 /* ── ROUTING ── */
 async function routeSegment(from, to) {
   const profile = document.getElementById('profile-select')?.value || 'foot-hiking';
-  const r = await brouterFetch([[from.lng,from.lat],[to.lng,to.lat]], profile);
+  const r = await valhallaFetch([[from.lng,from.lat],[to.lng,to.lat]], profile);
   if (!r) return null;
   return { coords:r.coords, instructions:r.instructions, snappedPoint: coordToPoint(r.coords[r.coords.length-1]) };
 }
@@ -728,7 +728,7 @@ async function routeSegment(from, to) {
 async function generateRoundTrip(start, lengthMetres, seed) {
   const profile = document.getElementById('profile-select')?.value || 'foot-hiking';
   const direction = (seed || Math.floor(Math.random()*360)) % 360;
-  return brouterFetch([[start.lng,start.lat]], profile,
+  return valhallaFetch([[start.lng,start.lat]], profile,
     `&roundTripDistance=${Math.round(lengthMetres)}&direction=${direction}`);
 }
 
