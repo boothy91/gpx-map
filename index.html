@@ -456,7 +456,117 @@
       :root { --peek: 50px; }
     }
 
-  </style>
+
+    /* ── ROUTE DISTANCE HERO + SECOND-PASS POLISH ── */
+    #top-dist {
+      display: none;
+      position: absolute;
+      z-index: 12;
+      top: calc(13px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 174px;
+      padding: 10px 20px 9px;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      border: 1px solid rgba(183,201,155,0.38);
+      border-radius: 18px;
+      background: rgba(23,30,24,0.91);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      color: var(--text);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.38), inset 0 1px rgba(255,255,255,0.06);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color .18s, transform .18s, box-shadow .18s;
+    }
+    #top-dist:hover, #top-dist:focus-visible {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(183,201,155,0.13), 0 12px 32px rgba(0,0,0,0.4);
+      outline: none;
+    }
+    #top-dist:active { transform: translateX(-50%) scale(.97); }
+    #top-dist .distance-eyebrow {
+      font-size: 8px;
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: .17em;
+      color: var(--text-sec);
+    }
+    #top-dist .distance-main {
+      display: block;
+      font-size: clamp(25px, 5vw, 34px);
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: -.055em;
+      color: #F1EBDD;
+      font-variant-numeric: tabular-nums;
+    }
+    #top-dist .distance-main span {
+      margin-left: 4px;
+      font-size: .43em;
+      font-weight: 700;
+      letter-spacing: .01em;
+      color: var(--blue);
+    }
+    #top-dist .distance-unit-hint {
+      margin-top: 3px;
+      font-size: 8px;
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: .12em;
+      color: var(--blue);
+    }
+
+    .stats-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      min-height: 62px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(42,54,42,.96), rgba(32,41,32,.96));
+      border-color: rgba(183,201,155,.13);
+    }
+    .stat:first-child { grid-column: 1 / -1; min-height: 78px; }
+    .stat-label { font-size: 9px; letter-spacing: .13em; margin-bottom: 6px; }
+    .stat-value { font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .stat:first-child .stat-value { font-size: 28px; letter-spacing: -.04em; }
+    .stat-value span { font-size: 11px; font-weight: 650; color: var(--blue); }
+
+    #drawer-content { padding: 14px 16px calc(28px + var(--safe-bot)); }
+    #drawer-handle { background: rgba(23,30,24,.99); }
+    #drawer-stats-mini { font-variant-numeric: tabular-nums; }
+    .sec-label { margin-top: 16px; margin-bottom: 8px; font-size: 9px; }
+    .row { gap: 8px; margin-bottom: 8px; }
+    .unit-btn {
+      flex: 0 0 56px;
+      padding: 9px 0;
+      border-radius: 10px;
+      font-size: 11px;
+    }
+    #profile-select { min-height: 38px; border-radius: 10px; font-size: 11px; }
+    .route-card { border-radius: 11px; padding: 10px 12px; }
+    .waypoint-item { border-radius: 10px; padding: 8px 10px; }
+
+    @media (max-width: 520px) {
+      #top-dist { top: calc(72px + var(--safe-top)); min-width: 150px; padding: 8px 16px 7px; }
+      #top-dist .distance-main { font-size: 27px; }
+    }
+    @media (max-width: 380px) {
+      #top-dist { top: calc(68px + var(--safe-top)); min-width: 136px; }
+      #top-dist .distance-main { font-size: 24px; }
+      .stats-grid { gap: 6px; }
+    }
+    @media (max-height: 520px) {
+      #top-dist { top: calc(10px + var(--safe-top)); min-width: 142px; padding: 6px 12px; }
+      #top-dist .distance-main { font-size: 23px; }
+      #top-dist .distance-eyebrow, #top-dist .distance-unit-hint { font-size: 7px; }
+    }
+\n  </style>
 </head>
 <body>
 <div id="app">
@@ -472,7 +582,7 @@
         <button class="ov-btn icon" id="btn-redo" title="Redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 014-4h12"/></svg></button>
         <button class="ov-btn icon danger" id="btn-clear" title="Clear" aria-label="Clear" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
       </div>
-      <div id="top-dist" title="Tap to toggle km/mi"><span id="top-dist-val">—</span></div>
+      <button id="top-dist" type="button" title="Tap to switch between kilometres and miles" aria-label="Route distance. Tap to switch units"><span class="distance-eyebrow">ROUTE DISTANCE</span><span class="distance-main" id="top-dist-val">—</span><span class="distance-unit-hint" id="top-dist-hint">KM · TAP TO SWITCH</span></button>
     </div>
 
     <div id="ov-tr">
@@ -1170,7 +1280,7 @@ function updateStats({ distance, time, ascend, descend }) {
   document.getElementById('mini-dist').textContent = fmtP(distance);
   document.getElementById('mini-time').textContent = time==null?'—':(()=>{const h=Math.floor(time/3600000),m=Math.round((time%3600000)/60000);return h>0?`${h}h${m}m`:`${m}m`;})();
   document.getElementById('mini-asc').textContent  = ascend!=null?`${Math.round(ascend)}m`:'—';
-  document.getElementById('top-dist-val').innerHTML = fmt(distance);
+  document.getElementById('top-dist-val').innerHTML = fmt(distance);\n  const distanceHint=document.getElementById('top-dist-hint');\n  if(distanceHint) distanceHint.textContent=(useMetric?'KM':'MI')+' · TAP TO SWITCH';
 }
 
 /* ── ELEVATION ── */
@@ -1222,7 +1332,7 @@ function setUnit(metric) {
   document.getElementById('unit-mi').classList.toggle('active',!metric);
   const rtLabel = document.getElementById('roundtrip-unit-label');
   if (rtLabel) rtLabel.textContent = metric ? 'km' : 'mi';
-  if(lastStats) updateStats(lastStats);
+  if(lastStats) updateStats(lastStats);\n  if(typeof renderRoutesList==='function') renderRoutesList();
 }
 document.getElementById('unit-km').addEventListener('click',()=>setUnit(true));
 document.getElementById('unit-mi').addEventListener('click',()=>setUnit(false));
