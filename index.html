@@ -1280,7 +1280,7 @@ function updateStats({ distance, time, ascend, descend }) {
   document.getElementById('mini-dist').textContent = fmtP(distance);
   document.getElementById('mini-time').textContent = time==null?'—':(()=>{const h=Math.floor(time/3600000),m=Math.round((time%3600000)/60000);return h>0?`${h}h${m}m`:`${m}m`;})();
   document.getElementById('mini-asc').textContent  = ascend!=null?`${Math.round(ascend)}m`:'—';
-  document.getElementById('top-dist-val').innerHTML = fmt(distance);\n  const distanceHint=document.getElementById('top-dist-hint');\n  if(distanceHint) distanceHint.textContent=(useMetric?'KM':'MI')+' · TAP TO SWITCH';
+  document.getElementById('top-dist-val').innerHTML = distance==null?'—':useMetric?`${(distance/1000).toFixed(2)}<span>km</span>`:`${(distance/1609.34).toFixed(2)}<span>mi</span>`;\n  const distanceHint=document.getElementById('top-dist-hint');\n  if(distanceHint) distanceHint.textContent=(useMetric?'KM':'MI')+' · TAP TO SWITCH';
 }
 
 /* ── ELEVATION ── */
