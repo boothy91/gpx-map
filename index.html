@@ -255,6 +255,207 @@
     .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg) brightness(1.2); }
     .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(255,255,255,0.85); color: #222; }
     .maplibregl-ctrl-attrib a, .maplibregl-ctrl-attrib-inner { color: #222; }
+
+    /* ── MAP-FIRST REDESIGN (presentation only; planner logic unchanged) ── */
+    :root {
+      --bg:       #171D18;
+      --card:     #202920;
+      --card2:    #293329;
+      --border:   #3B493B;
+      --blue:     #B7C99B;
+      --blue-dim: #718768;
+      --red:      #D97968;
+      --text:     #F1EBDD;
+      --text-sec: #A7B09F;
+      --green:    #9DBB83;
+      --glass:    rgba(27, 35, 28, 0.88);
+      --sheet:    rgba(23, 30, 24, 0.98);
+      --shadow:   0 8px 26px rgba(0,0,0,0.34);
+      --peek:     62px;
+    }
+
+    html, body { background: var(--bg); color: var(--text); }
+    button, select { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, select:focus-visible {
+      outline: 2px solid var(--blue); outline-offset: 2px;
+    }
+
+    /* Smaller, calmer map controls: four compact icon buttons in a 2×2 cluster. */
+    #ov-tr {
+      display: grid;
+      grid-template-columns: repeat(2, 44px);
+      gap: 6px;
+      top: calc(12px + var(--safe-top));
+      right: 12px;
+    }
+    #ov-tr .ov-btn {
+      width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+      padding: 0; gap: 0; border-radius: 13px;
+      background: var(--glass); border-color: rgba(183,201,155,0.18);
+      color: var(--text);
+    }
+    #ov-tr .ov-btn svg { width: 19px; height: 19px; stroke: var(--blue); }
+    #ov-tr .ov-btn span { display: none; }
+    #ov-tr .ov-btn.active {
+      background: rgba(183,201,155,0.20);
+      border-color: var(--blue);
+      box-shadow: 0 0 0 1px rgba(183,201,155,0.12), var(--shadow);
+    }
+
+    /* Keep edit history available, but make its floating group less dominant. */
+    #ov-tl {
+      top: calc(12px + var(--safe-top));
+      left: 12px;
+      gap: 6px;
+    }
+    .ov-pill {
+      padding: 2px;
+      border-radius: 13px;
+      border-color: rgba(183,201,155,0.18);
+    }
+    .ov-btn.icon {
+      width: 36px; min-height: 36px; height: 36px;
+      border-radius: 10px;
+    }
+    .ov-btn.icon svg { width: 17px; height: 17px; }
+    #top-dist { display: none !important; }
+
+    /* Only the two primary map actions remain on the map. Export stays in the drawer. */
+    #ov-bottom {
+      left: 12px; right: 12px;
+      bottom: calc(var(--peek) + var(--safe-bot) + 12px);
+      gap: 7px;
+    }
+    #ov-bottom #btn-topbar-download { display: none !important; }
+    .ov-btn.wide {
+      min-height: 40px;
+      padding: 10px 14px;
+      border-radius: 22px;
+      font-size: 10px;
+      letter-spacing: 0.045em;
+      background: var(--glass);
+      border-color: rgba(183,201,155,0.2);
+      color: var(--text);
+    }
+    .ov-btn.wide svg { width: 15px; height: 15px; stroke: var(--blue); }
+    .ov-btn.wide.primary {
+      background: var(--blue); border-color: var(--blue);
+      color: #1B241B; box-shadow: 0 5px 18px rgba(0,0,0,0.28);
+    }
+    .ov-btn.wide.primary svg { stroke: #1B241B; }
+
+    /* A quieter bottom sheet with a clear collapsed summary and usable expanded state. */
+    #drawer {
+      background: var(--sheet);
+      border-top: 1px solid rgba(183,201,155,0.22);
+      border-radius: 20px 20px 0 0;
+      box-shadow: 0 -12px 36px rgba(0,0,0,0.34);
+      max-height: calc(var(--peek) + var(--safe-bot));
+    }
+    #drawer.open {
+      max-height: min(76dvh, 760px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    #drawer-handle {
+      min-height: var(--peek);
+      padding: 19px 16px 12px;
+      background: rgba(23,30,24,0.98);
+      touch-action: pan-y;
+    }
+    #drawer-handle::before {
+      width: 34px; height: 4px; margin-left: -17px;
+      background: #687764; border-radius: 8px;
+    }
+    #drawer-handle-left { gap: 12px; min-width: 0; }
+    #drawer-handle-left > span {
+      color: var(--blue); font-size: 9px; letter-spacing: 0.12em;
+    }
+    #drawer-stats-mini { gap: 10px; font-size: 9px; }
+    #drawer-stats-mini b { color: var(--text); font-variant-numeric: tabular-nums; }
+    #drawer-chevron { stroke: var(--blue); }
+    #drawer-content { padding: 13px 14px calc(26px + var(--safe-bot)); }
+
+    .stats-grid { gap: 7px; margin-bottom: 12px; }
+    .stat {
+      background: linear-gradient(145deg, #2C382D, #242E25);
+      border: 1px solid rgba(183,201,155,0.12);
+      border-radius: 11px; padding: 10px 9px 9px;
+    }
+    .stat-label { color: #AEB8A4; font-size: 8px; letter-spacing: 0.09em; }
+    .stat-value {
+      color: var(--text); font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+    .sec-label {
+      color: #B1BBA7; font-size: 9px;
+      letter-spacing: 0.13em; margin-top: 15px; margin-bottom: 8px;
+    }
+    .row { gap: 7px; margin-bottom: 8px; }
+    .unit-btn, #profile-select {
+      background-color: var(--card2); border-color: var(--border);
+      color: var(--text); border-radius: 9px; min-height: 36px;
+    }
+    .unit-btn.active { background: var(--blue); border-color: var(--blue); color: #1B241B; }
+    .top-btn {
+      background: #293529; border-color: #43513F;
+      color: var(--text); border-radius: 9px; min-height: 36px;
+      font-size: 9px; letter-spacing: 0.045em;
+    }
+    .top-btn svg { stroke: var(--blue); }
+    .top-btn:hover:not(:disabled), .route-card:hover {
+      border-color: var(--blue); background-color: rgba(183,201,155,0.09);
+    }
+    .top-btn.active, .route-card.active {
+      border-color: var(--blue); background: rgba(183,201,155,0.12);
+      box-shadow: none;
+    }
+    #elevation-canvas, .elev-empty {
+      background: #263127; border: 1px solid rgba(183,201,155,0.12);
+      border-radius: 10px; min-height: 72px;
+    }
+    .waypoint-item, .route-card {
+      background: #273228; border-color: #3A493B;
+      border-radius: 10px; padding: 9px 10px;
+    }
+    .wp-num { background: var(--blue); color: #1B241B; }
+    .wp-num.first { background: var(--green); }
+    .wp-num.last { background: var(--red); }
+    .route-card-name { color: var(--text); }
+    .route-card-meta, .routes-empty { color: var(--text-sec); }
+    .straight-badge {
+      color: #D9B779; background: rgba(217,183,121,0.10);
+      border-color: rgba(217,183,121,0.25);
+    }
+    #toast {
+      background: #293529; border-color: #52634D;
+      color: var(--text); bottom: calc(var(--peek) + var(--safe-bot) + 68px);
+    }
+    .modal-content { background: #202920; border-color: #43513F; }
+    .modal-header, .modal-footer { border-color: #3B493B; }
+    .modal-header h2 { color: var(--text); }
+    .changelog-item h3 { color: var(--blue); }
+
+    .maplibregl-ctrl-bottom-right { bottom: calc(var(--peek) + var(--safe-bot) + 58px); }
+    .maplibregl-ctrl-bottom-left { bottom: calc(var(--peek) + var(--safe-bot) + 58px); }
+    .maplibregl-ctrl-group {
+      background: var(--glass); border-color: rgba(183,201,155,0.18);
+    }
+
+    @media (max-width: 380px) {
+      #ov-tr { grid-template-columns: repeat(2, 40px); gap: 5px; }
+      #ov-tr .ov-btn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
+      #drawer-stats-mini { gap: 6px; font-size: 8px; }
+      #drawer-handle-left { gap: 7px; }
+      .ov-btn.wide { padding: 9px 11px; }
+    }
+
+    @media (max-height: 520px) {
+      #drawer.open { max-height: 82dvh; }
+      #drawer-handle { min-height: 50px; padding-top: 16px; }
+      :root { --peek: 50px; }
+    }
+
   </style>
 </head>
 <body>
