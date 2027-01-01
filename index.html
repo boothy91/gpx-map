@@ -1280,7 +1280,9 @@ function updateStats({ distance, time, ascend, descend }) {
   document.getElementById('mini-dist').textContent = fmtP(distance);
   document.getElementById('mini-time').textContent = time==null?'—':(()=>{const h=Math.floor(time/3600000),m=Math.round((time%3600000)/60000);return h>0?`${h}h${m}m`:`${m}m`;})();
   document.getElementById('mini-asc').textContent  = ascend!=null?`${Math.round(ascend)}m`:'—';
-  document.getElementById('top-dist-val').innerHTML = distance==null?'—':useMetric?`${(distance/1000).toFixed(2)}<span>km</span>`:`${(distance/1609.34).toFixed(2)}<span>mi</span>`;\n  const distanceHint=document.getElementById('top-dist-hint');\n  if(distanceHint) distanceHint.textContent=(useMetric?'KM':'MI')+' · TAP TO SWITCH';
+  document.getElementById('top-dist-val').innerHTML = distance==null?'—':useMetric?`${(distance/1000).toFixed(2)}<span>km</span>`:`${(distance/1609.34).toFixed(2)}<span>mi</span>`;
+  const distanceHint=document.getElementById('top-dist-hint');
+  if(distanceHint) distanceHint.textContent=(useMetric?'KM':'MI')+' · TAP TO SWITCH';
 }
 
 /* ── ELEVATION ── */
@@ -1332,7 +1334,8 @@ function setUnit(metric) {
   document.getElementById('unit-mi').classList.toggle('active',!metric);
   const rtLabel = document.getElementById('roundtrip-unit-label');
   if (rtLabel) rtLabel.textContent = metric ? 'km' : 'mi';
-  if(lastStats) updateStats(lastStats);\n  if(typeof renderRoutesList==='function') renderRoutesList();
+  if(lastStats) updateStats(lastStats);
+  if(typeof renderRoutesList==='function') renderRoutesList();
 }
 document.getElementById('unit-km').addEventListener('click',()=>setUnit(true));
 document.getElementById('unit-mi').addEventListener('click',()=>setUnit(false));
